@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pipeline Status Board</title>
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true"></span>
+        <div>
+          <p class="eyebrow">Group 10 · DevOps showcase</p>
+          <h1>Pipeline Status Board</h1>
+          <p class="greeting">{{ greeting }}</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="pill env" id="env-pill">{{ health.env }}</span>
+        <span class="pill status" id="health-pill">{{ health.status }}</span>
+        <button type="button" class="ghost" id="theme-toggle">Theme</button>
+        <a class="ghost" href="/api/docs">API docs</a>
+      </div>
+    </header>
+
+    <main>
+      <section class="meta-grid" aria-label="Runtime metadata">
+        <article>
+          <h2>Version</h2>
+          <p id="meta-version">{{ health.version }}</p>
+        </article>
+        <article>
+          <h2>Commit</h2>
+          <p class="mono" id="meta-commit">{{ health.commit }}</p>
+        </article>
+        <article>
+          <h2>Build time</h2>
+          <p id="meta-build">{{ health.build_time }}</p>
+        </article>
+        <article>
+          <h2>Uptime</h2>
+          <p id="meta-uptime">{{ health.uptime_seconds }}s</p>
+        </article>
+      </section>
+
+      <section class="cards" id="summary-cards" aria-live="polite">
+        <article class="card">
+          <h2>Services</h2>
+          <p class="metric" id="metric-services">—</p>
+          <p class="muted" id="metric-services-detail">Loading catalog…</p>
+        </article>
+        <article class="card">
+          <h2>Builds</h2>
+          <p class="metric" id="metric-builds">—</p>
+          <p class="muted" id="metric-builds-detail">Loading history…</p>
+        </article>
+        <article class="card">
+          <h2>Staging deploys</h2>
+          <p class="metric" id="metric-staging">—</p>
+          <p class="muted">Host port 5000</p>
+        </article>
+        <article class="card">
+          <h2>Production deploys</h2>
+          <p class="metric" id="metric-production">—</p>
+          <p class="muted">Host port 8000</p>
+        </article>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Services</h2>
+          <a href="/api/v1/services">JSON</a>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Owner</th>
+                <th>Status</th>
+                <th>Slug</th>
+              </tr>
+            </thead>
+            <tbody id="services-body">
+              <tr><td colspan="4" class="muted">Loading services…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="split">
+        <article class="panel">
+          <div class="panel-head">
+            <h2>Recent deployments</h2>
+            <a href="/api/v1/deployments">JSON</a>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Env</th>
+                  <th>Version</th>
+                  <th>Status</th>
+                  <th>When</th>
+                </tr>
+              </thead>
+              <tbody id="deployments-body">
+                <tr><td colspan="4" class="muted">Loading deployments…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+        <article class="panel">
+          <div class="panel-head">
+            <h2>Build history</h2>
+            <a href="/api/v1/builds">JSON</a>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>SHA</th>
+                  <th>Branch</th>
+                  <th>Status</th>
+                  <th>Duration</th>
+                </tr>
+              </thead>
+              <tbody id="builds-body">
+                <tr><td colspan="4" class="muted">Loading builds…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <footer>
+      <span>Health: <a href="/health">/health</a> · <a href="/health/live">live</a> · <a href="/health/ready">ready</a></span>
+      <span>Metrics: <a href="/metrics">/metrics</a></span>
+    </footer>
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
+  </body>
+</html>

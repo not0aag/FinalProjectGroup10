@@ -1,0 +1,67 @@
+[project]
+name = "pipeline-status-board"
+version = "2.0.0"
+description = "Group 10 Pipeline Status Board — Flask CI/CD showcase"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["pipeline_board", "tests"]
+extend-exclude = ["pipeline_board/static/vendor"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "W"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.12"
+pretty = true
+show_error_codes = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unused_configs = true
+no_implicit_optional = true
+check_untyped_defs = true
+disallow_untyped_defs = true
+packages = ["pipeline_board"]
+exclude = ["pipeline_board/static"]
+
+[[tool.mypy.overrides]]
+module = ["gunicorn.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+  "smoke: container or live-server smoke checks",
+  "performance: latency checks using repeated samples",
+  "docker: tests that expect a running container",
+]
+filterwarnings = [
+  "ignore::DeprecationWarning",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["pipeline_board"]
+omit = ["pipeline_board/static/*"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_covered = false
+exclude_lines = [
+  "pragma: no cover",
+  "if TYPE_CHECKING:",
+  "raise NotImplementedError",
+]

@@ -2,41 +2,144 @@ name: CI Pipeline
 
 on:
   push:
-    branches: [main]
+    branches: [main, staging]
   pull_request:
-    branches: [main]
+    branches: [main, staging]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
-  build-and-test:
-    name: Build and Test
+  quality:
+    name: Lint, typecheck, test (Py ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
     steps:
-      - uses: actions/checkout@v3
-      
+      - uses: actions/checkout@v7
+
       - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v7
         with:
-          python-version: "3.8"
-      
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install pytest requests
-      
-      - name: Run tests
-        run: pytest tests/ -v --tb=short
-      
-      - name: Build Docker image
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Ruff lint
+        run: ruff check .
+
+      - name: Ruff format
+        run: ruff format --check .
+
+      - name: Mypy
+        run: mypy pipeline_board app.py wsgi.py gunicorn.conf.py
+
+      - name: Pytest with coverage
+        run: pytest --cov=pipeline_board --cov-report=term-missing --cov-report=xml --cov-fail-under=90
+
+      - name: Upload coverage
+        if: matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-xml
+          path: coverage.xml
+
+  docker:
+    name: Build, smoke-test, scan
+    runs-on: ubuntu-latest
+    needs: quality
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install test dependencies
         run: |
-          docker build -t flask-ci-app:${{ github.sha }} .
-          docker tag flask-ci-app:${{ github.sha }} flask-ci-app:latest
-      
-      - name: Test container
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Build image
         run: |
-          docker run -d -p 5000:5000 --name test-container flask-ci-app:latest
-          sleep 5
-          curl -f http://localhost:5000/ || exit 1
-          curl -f http://localhost:5000/health || exit 1
-          docker stop test-container
-          docker rm test-container
+          docker build \
+            --build-arg APP_VERSION=2.0.0 \
+            --build-arg GIT_SHA=${{ github.sha }} \
+            --build-arg BUILD_TIME=${{ github.run_id }} \
+            -t pipeline-status-board:ci \
+            .
+
+      - name: Run container
+        run: |
+          docker run -d --name test-container -p 8000:8000 \
+            -e APP_ENV=development \
+            -e PORT=8000 \
+            -e GIT_SHA=${{ github.sha }} \
+            pipeline-status-board:ci
+
+      - name: Wait for readiness
+        run: python scripts/wait_for_health.py --url http://127.0.0.1:8000/health/ready --timeout 60
+
+      - name: Confirm non-root runtime
+        run: |
+          uid="$(docker exec test-container id -u)"
+          test "$uid" != "0"
+          docker inspect -f '{{json .Config.Cmd}}' test-container | grep -q gunicorn
+
+      - name: Container smoke, functional, and performance tests
+        env:
+          BASE_URL: http://127.0.0.1:8000
+        run: pytest tests/e2e -v --tb=short
+
+      - name: Trivy filesystem and image scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: pipeline-status-board:ci
+          format: sarif
+          output: trivy-results.sarif
+          severity: HIGH,CRITICAL
+          exit-code: "0"
+
+      - name: Upload Trivy SARIF
+        uses: github/codeql-action/upload-sarif@v4
+        if: always() && hashFiles('trivy-results.sarif') != ''
+        with:
+          sarif_file: trivy-results.sarif
+        continue-on-error: true
+
+      - name: Generate SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          image: pipeline-status-board:ci
+          format: spdx-json
+          artifact-name: pipeline-status-board-sbom.spdx.json
+
+      - name: Container logs
+        if: failure()
+        run: docker logs test-container || true
+
+      - name: Cleanup
+        if: always()
+        run: |
+          docker stop test-container || true
+          docker rm test-container || true

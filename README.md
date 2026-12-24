@@ -1,351 +1,279 @@
-# Flask CI/CD Project
+# Pipeline Status Board
 
-## Software Process Management Course - Part A (DevOps & Infrastructure)
+Showcase Flask service for **Group 10 · Software Process Management · Part A (DevOps & Infrastructure)**.
 
-A simple Flask API demonstrating CI/CD pipeline practices with Docker containerization and GitHub Actions workflows.
+The original course project was a two-route Flask app. This repository keeps that teaching purpose — feature branches, staging, production, Docker, and GitHub Actions — and grows it into a demo-ready status board with a versioned API, health probes, metrics, and a CI pipeline that actually builds and tests the container.
 
----
+[![CI Pipeline](https://github.com/not0aag/FinalProjectGroup10/actions/workflows/ci.yml/badge.svg)](https://github.com/not0aag/FinalProjectGroup10/actions/workflows/ci.yml)
+[![Deploy to Staging](https://github.com/not0aag/FinalProjectGroup10/actions/workflows/staging.yml/badge.svg)](https://github.com/not0aag/FinalProjectGroup10/actions/workflows/staging.yml)
+[![Deploy to Production](https://github.com/not0aag/FinalProjectGroup10/actions/workflows/production.yml/badge.svg)](https://github.com/not0aag/FinalProjectGroup10/actions/workflows/production.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-## 📋 Project Overview
+## What this demonstrates
 
-This project demonstrates:
+- Application factory, blueprints, and typed environment config
+- Versioned REST API (`/api/v1`) with validation, pagination, and consistent JSON errors
+- OpenAPI 3 spec at `/api/openapi.json` and Swagger UI at `/api/docs`
+- Server-rendered dashboard with seeded SQLite demo data (no external services or API keys)
+- Liveness/readiness probes, structured JSON logs, request IDs, and Prometheus metrics
+- Multi-stage, non-root Docker image served by gunicorn
+- Multi-version Python CI with ruff, mypy, pytest coverage, container smoke tests, Trivy, and SBOM generation
 
-- Flask REST API with health checks
-- Docker containerization
-- Multi-environment deployment (Staging & Production)
-- GitHub Actions CI/CD pipelines
-- Automated testing with pytest
+## Architecture and delivery flow
 
----
-
-## 🏗️ Project Structure
-
-```
-Final Project Software Process - Group 10/
-├── .github/
-│   └── workflows/
-│       ├── ci.yml              # CI pipeline (build & test)
-│       ├── staging.yml         # Staging deployment
-│       └── production.yml      # Production deployment
-├── tests/
-│   └── test_app.py            # Pytest unit tests
-├── app.py                      # Flask application
-├── requirements.txt            # Python dependencies
-├── Dockerfile                  # Docker image configuration
-├── docker-compose.yml          # Multi-environment orchestration
-└── README.md                   # This file
+```mermaid
+flowchart LR
+  feature["feature/*"] --> stagingBranch["staging"]
+  stagingBranch --> mainBranch["main"]
+  feature --> ci["CI: lint, types, tests"]
+  stagingBranch --> stagingWf["Staging workflow"]
+  mainBranch --> prodWf["Production workflow"]
+  stagingWf --> ghcr["GHCR image"]
+  prodWf --> ghcr
+  ghcr --> stagingEnv["Staging :5000"]
+  ghcr --> prodEnv["Production :8000"]
 ```
 
----
+Runtime layout:
 
-## 🚀 Quick Start
+```text
+Browser / probes / Prometheus
+        │
+        ▼
+ gunicorn  →  Flask factory
+                ├── dashboard (/)
+                ├── health (/health, /health/live, /health/ready)
+                ├── metrics (/metrics)
+                └── API v1 + OpenAPI (/api/v1, /api/docs)
+                        │
+                        ▼
+                   SQLite (seeded demo data)
+```
+
+## Quick start
 
 ### Prerequisites
 
-- Python 3.8+
-- Docker & Docker Compose
+- Python 3.11, 3.12, or 3.13
+- Docker Engine and Docker Compose v2
 - Git
 
-### Local Development
-
-1. **Install dependencies:**
-
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-2. **Run the application:**
-
-   ```bash
-   python app.py
-   ```
-
-3. **Test endpoints:**
-   - Home: http://localhost:5000/
-   - Health: http://localhost:5000/health
-
-### Run Tests
+### Local development
 
 ```bash
-pytest tests/ -v
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt -r requirements-dev.txt
+python app.py
 ```
 
----
+Open:
 
-## 🐳 Docker Usage
+- Dashboard: http://localhost:8000/
+- Health: http://localhost:8000/health
+- API docs: http://localhost:8000/api/docs
+- Metrics: http://localhost:8000/metrics
 
-### Build and Run Single Container
+gunicorn is the production server:
 
 ```bash
-# Build image
-docker build -t flask-ci-app .
-
-# Run container
-docker run -p 5000:5000 -e APP_ENV=development flask-ci-app
+gunicorn -c gunicorn.conf.py wsgi:app
 ```
 
-### Using Docker Compose (Multi-Environment)
+### Quality checks
 
 ```bash
-# Start staging environment (port 5000)
-docker-compose up staging
-
-# Start production environment (port 6000)
-docker-compose up production
-
-# Start both environments
-docker-compose up
-
-# Stop all containers
-docker-compose down
+ruff check .
+ruff format --check .
+mypy pipeline_board app.py wsgi.py gunicorn.conf.py
+pytest --cov=pipeline_board --cov-report=term-missing --cov-fail-under=90
 ```
 
-**Access:**
+## Docker
 
-- Staging: http://localhost:5000/health
-- Production: http://localhost:6000/health
+### Single container
 
----
-
-## 🔄 CI/CD Workflows
-
-### 1. CI Pipeline (`ci.yml`)
-
-**Triggers:** Push or PR to `main` branch
-
-**Steps:**
-
-- ✅ Checkout code
-- ✅ Setup Python 3.8
-- ✅ Install dependencies
-- ✅ Run pytest tests
-- ✅ Build Docker image
-- ✅ Verify Docker build
-- ✅ Test container runs
-
-### 2. Staging Deployment (`staging.yml`)
-
-**Triggers:** Push to `staging` branch
-
-**Steps:**
-
-- ✅ Build Docker image with staging tag
-- ✅ Run staging container
-- ✅ Execute smoke tests
-- ✅ Verify environment configuration
-- ✅ Cleanup
-
-### 3. Production Deployment (`production.yml`)
-
-**Triggers:** Push to `main` branch OR manual trigger
-
-**Steps:**
-
-- ✅ Build Docker image with production tag
-- ✅ Tag with commit SHA for versioning
-- ✅ Run production smoke tests
-- ✅ Security checks
-- ✅ Deployment summary
-
----
-
-## 🌿 Branching Strategy
-
-```
-main            → Production deployments
-  ↑
-staging         → Staging environment testing
-  ↑
-feature/*       → Feature development branches
+```bash
+docker build -t pipeline-status-board:local \
+  --build-arg APP_VERSION=2.0.0 \
+  --build-arg GIT_SHA="$(git rev-parse --short HEAD)" \
+  --build-arg BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  .
+docker run --rm -p 8000:8000 -e APP_ENV=development pipeline-status-board:local
 ```
 
-### Workflow:
+The image runs as UID 10001, listens on container port **8000**, and uses a Python readiness probe. No `curl` or root process is required.
 
-1. Create feature branch: `git checkout -b feature/my-feature`
-2. Develop and test locally
-3. Push to staging: `git checkout staging && git merge feature/my-feature`
-4. Test in staging environment
-5. Merge to main: `git checkout main && git merge staging`
-6. Production deployment triggered automatically
+### Compose environments
 
----
-
-## 📡 API Endpoints
-
-### `GET /`
-
-Returns welcome message.
-
-**Response:**
-
-```
-Hello from CI/CD Project
+```bash
+docker compose up --build staging
+docker compose up --build production
+docker compose up --build
+docker compose --profile monitoring up --build
+docker compose down
 ```
 
-### `GET /health`
+| Environment | Host port | Container port | Health URL |
+| ----------- | --------- | -------------- | ---------- |
+| Local / gunicorn | 8000 | 8000 | http://localhost:8000/health |
+| Staging | 5000 | 8000 | http://localhost:5000/health |
+| Production | 8000 | 8000 | http://localhost:8000/health |
+| Prometheus (optional profile) | 9090 | 9090 | http://localhost:9090 |
 
-Health check endpoint with environment info.
+The historical course screenshots in [`docs/screenshots/`](docs/screenshots/) still show the original 5000/6000 mapping. Current Compose, workflows, and this README all use **staging 5000** and **production 8000**.
 
-**Response:**
+## API
+
+Interactive docs: [`/api/docs`](http://localhost:8000/api/docs)
+
+| Method | Path | Purpose |
+| ------ | ---- | ------- |
+| `GET` | `/` | Dashboard (still contains `Hello from CI/CD Project`) |
+| `GET` | `/health` | `{status, env, version, commit, build_time, uptime_seconds}` |
+| `GET` | `/health/live` | Liveness |
+| `GET` | `/health/ready` | Readiness, including SQLite |
+| `GET` | `/metrics` | Prometheus text format |
+| `GET` | `/api/openapi.json` | OpenAPI 3 document |
+| `GET/POST` | `/api/v1/services` | List or create services |
+| `GET` | `/api/v1/services/{id}` | Fetch one service |
+| `GET/POST` | `/api/v1/builds` | List or create builds |
+| `GET` | `/api/v1/builds/{id}` | Fetch one build |
+| `GET/POST` | `/api/v1/deployments` | List or create deployments |
+| `GET` | `/api/v1/deployments/{id}` | Fetch one deployment |
+| `GET` | `/api/v1/summary` | Dashboard aggregates |
+
+List endpoints accept `page`, `per_page`, and resource-specific filters (`status`, `q`, `environment`, `service_id`, `branch`).
+
+Example:
+
+```bash
+curl -s http://localhost:8000/api/v1/deployments?environment=production | python -m json.tool
+curl -s -X POST http://localhost:8000/api/v1/services \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Search API","slug":"search-api","status":"operational"}'
+```
+
+Errors use one JSON shape:
 
 ```json
 {
-  "status": "healthy",
-  "env": "development|staging|production"
+  "error": {
+    "code": "validation_error",
+    "message": "Request validation failed",
+    "details": [{ "field": "slug", "message": "is required" }]
+  }
 }
 ```
 
----
+## Configuration
 
-## 🧪 Testing
+| Variable | Default | Purpose |
+| -------- | ------- | ------- |
+| `APP_ENV` | `development` | `development`, `staging`, `production`, or `testing` |
+| `PORT` | `8000` | Bind port for local runs, gunicorn, and the container |
+| `LOG_LEVEL` | `INFO` | Python log level |
+| `APP_VERSION` | `2.0.0` | Reported by `/health` and the dashboard |
+| `GIT_SHA` | `unknown` | Commit SHA baked in at image build time |
+| `BUILD_TIME` | `unknown` | Image build timestamp |
+| `DATABASE_PATH` | `instance/pipeline_board.db` | SQLite file |
+| `SEED_DEMO_DATA` | `true` | Insert demo services, builds, and deployments |
+| `GUNICORN_WORKERS` | `2` | gunicorn worker processes |
+| `BASE_URL` | unset | When set, e2e tests hit this live URL instead of starting a local server |
 
-### Local Testing
+## CI/CD
 
-```bash
-# Run all tests
-pytest tests/ -v
+| Workflow | Trigger | What it does |
+| -------- | ------- | ------------ |
+| [`ci.yml`](.github/workflows/ci.yml) | Push/PR to `main` or `staging` | ruff, mypy, pytest + coverage on Python 3.11/3.12/3.13; build the image; wait for `/health/ready`; run e2e tests; Trivy scan; SBOM |
+| [`staging.yml`](.github/workflows/staging.yml) | Push to `staging` | Build, run on host port 5000, verify `APP_ENV=staging`, publish `ghcr.io/not0aag/finalprojectgroup10:staging` when package permissions allow |
+| [`production.yml`](.github/workflows/production.yml) | Push to `main`, tags, or manual dispatch | Build, run on host port 8000, verify production health, publish multi-arch GHCR tags |
+| [`release.yml`](.github/workflows/release.yml) | Tags `v*` | Create a GitHub Release from `CHANGELOG.md` |
 
-# Run with coverage
-pytest tests/ --cov=. --cov-report=html
+Image publishing uses `GITHUB_TOKEN` with `packages: write`. The first publish may require the repository owner to enable GitHub Packages for this repo. Verification still runs if the push is rejected.
+
+Dependabot watches pip, Docker, and GitHub Actions.
+
+## Branching strategy
+
+```text
+main            → Production
+  ↑
+staging         → Staging verification
+  ↑
+feature/*       → Feature development
 ```
 
-### Test Coverage
+1. Branch from `staging` or `main`: `git checkout -b feature/my-change`
+2. Open a pull request and wait for CI
+3. Merge to `staging` for the staging workflow
+4. Merge `staging` to `main` for production verification and image publish
 
-- Home endpoint (`/`)
-- Health endpoint (`/health`)
-- JSON response validation
-- Invalid routes (404)
-- Method validation (405)
+## Project structure
 
----
-
-## 🔧 Environment Variables
-
-| Variable  | Description             | Values                                 |
-| --------- | ----------------------- | -------------------------------------- |
-| `APP_ENV` | Application environment | `development`, `staging`, `production` |
-
----
-
-## 📊 Port Configuration
-
-| Environment | Host Port | Container Port |
-| ----------- | --------- | -------------- |
-| Staging     | 5000      | 5000           |
-| Production  | 6000      | 5000           |
-
----
-
-## 🛠️ Troubleshooting
-
-### Docker Issues
-
-**Port already in use:**
-
-```bash
-# Find and kill process using port 5000
-# Windows:
-netstat -ano | findstr :5000
-taskkill /PID <PID> /F
-
-# Stop all containers
-docker-compose down
+```text
+.
+├── app.py                      # Compatibility entrypoint (`from app import app`)
+├── wsgi.py                     # gunicorn entrypoint
+├── gunicorn.conf.py
+├── pipeline_board/             # Application factory, API, dashboard, metrics
+├── tests/
+│   ├── test_app.py             # Original five unit tests
+│   ├── unit/
+│   ├── integration/
+│   └── e2e/                    # Smoke, functional, and performance tests
+├── Dockerfile
+├── docker-compose.yml
+├── .github/workflows/
+└── docs/screenshots/           # Original course evidence
 ```
 
-**Image build fails:**
+## Troubleshooting
+
+**Port already in use**
 
 ```bash
-# Clean Docker cache
-docker system prune -a
-docker-compose build --no-cache
+docker compose down
+ss -ltnp | grep -E '5000|8000'
 ```
 
-### Test Failures
-
-**Import errors:**
+**Readiness never becomes healthy**
 
 ```bash
-# Ensure you're in project root
-cd "Final Project Software Process - Group 10"
-
-# Reinstall dependencies
-pip install -r requirements.txt
+docker compose logs staging production
+python scripts/wait_for_health.py --url http://127.0.0.1:8000/health/ready
 ```
 
----
+**Import errors**
 
-## 📚 Best Practices Demonstrated
+Run commands from the repository root and reinstall:
 
-✅ **Separation of Environments:** Staging and production isolated  
-✅ **Health Checks:** Docker healthcheck + /health endpoint  
-✅ **Automated Testing:** Pytest integration in CI pipeline  
-✅ **Version Control:** Git-based workflow with proper branching  
-✅ **Container Optimization:** Layer caching, slim base image  
-✅ **Documentation:** Comprehensive README with examples  
-✅ **Security:** No hardcoded secrets, environment variables
+```bash
+pip install -r requirements.txt -r requirements-dev.txt
+```
 
----
-
-## 🎓 Learning Outcomes
-
-This project demonstrates understanding of:
-
-1. **Continuous Integration:** Automated build and test
-2. **Continuous Deployment:** Automated staging and production pipelines
-3. **Containerization:** Docker and Docker Compose
-4. **Testing:** Unit tests with pytest
-5. **Infrastructure as Code:** Declarative configuration
-6. **DevOps Practices:** Multi-environment strategy
-
----
-
-## 📝 Course Requirements Checklist
+## Course requirements
 
 - [x] Flask API with multiple endpoints
 - [x] Docker containerization
-- [x] Docker Compose for multi-environment
-- [x] GitHub Actions CI workflow
-- [x] GitHub Actions staging workflow
-- [x] GitHub Actions production workflow
-- [x] Automated testing with pytest
-- [x] Health check endpoint
-- [x] Environment variable configuration
-- [x] Proper port mapping (5000 staging, 6000 production)
-- [x] Documentation (README)
+- [x] Docker Compose for staging and production
+- [x] GitHub Actions CI, staging, and production workflows
+- [x] Automated pytest suite, including container tests in CI
+- [x] Health checks
+- [x] Environment-based configuration
+- [x] Documented ports: staging 5000, production 8000
+- [x] README and branching strategy
 
----
+## Contributing
 
-## 🤝 Contributing
+See [CONTRIBUTING.md](CONTRIBUTING.md). Security reports belong in [SECURITY.md](SECURITY.md).
 
-1. Fork the repository
-2. Create feature branch: `git checkout -b feature/amazing-feature`
-3. Commit changes: `git commit -m 'Add amazing feature'`
-4. Push to branch: `git push origin feature/amazing-feature`
-5. Open Pull Request
+## License
 
----
+MIT. See [LICENSE](LICENSE).
 
-## 📄 License
+## Team
 
-This project is created for educational purposes as part of the Software Process Management course.
+**Group 10** — Software Process Management, Part A (DevOps & Infrastructure).
 
----
-
-## 👤 Author
-
-**Group 10** - Software Process Management Course
-
----
-
-## 🙏 Acknowledgments
-
-- Course: Software Process Management
-- Assignment: Part A - DevOps & Infrastructure
-- Framework: Flask
-- CI/CD: GitHub Actions
-- Containerization: Docker
-
----
-
-**⭐ Star this repo if you found it helpful!**
-# Test staging deployment  
+Original repository: [not0aag/FinalProjectGroup10](https://github.com/not0aag/FinalProjectGroup10).

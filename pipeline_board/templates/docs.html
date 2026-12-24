@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>API docs · Pipeline Status Board</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/swagger-ui/swagger-ui.css') }}" />
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml" />
+    <style>
+      body { margin: 0; background: #fafafa; color: #3b4151; }
+      .docs-top {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 0.85rem 1.25rem; background: #1b2437; color: #e8eefc;
+        font-family: "Segoe UI", sans-serif; border-bottom: 1px solid #243049;
+      }
+      .docs-top a { color: #7dd3fc; }
+      .swagger-ui { background: #fafafa; }
+    </style>
+  </head>
+  <body>
+    <div class="docs-top">
+      <strong>Pipeline Status Board · OpenAPI {{ settings.app_version }}</strong>
+      <span><a href="/">Dashboard</a> · <a href="/api/openapi.json">openapi.json</a></span>
+    </div>
+    <div id="swagger-ui"></div>
+    <script src="{{ url_for('static', filename='vendor/swagger-ui/swagger-ui-bundle.js') }}"></script>
+    <script>
+      window.ui = SwaggerUIBundle({
+        url: "/api/openapi.json",
+        dom_id: "#swagger-ui",
+        deepLinking: true,
+        presets: [SwaggerUIBundle.presets.apis],
+        layout: "BaseLayout"
+      });
+    </script>
+  </body>
+</html>

@@ -1,22 +1,73 @@
-version: '3.8'
-
 services:
   staging:
     build:
       context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-2.0.0}
+        GIT_SHA: ${GIT_SHA:-local}
+        BUILD_TIME: ${BUILD_TIME:-local}
+    image: pipeline-status-board:staging
     ports:
-      - "5000:5000"
+      - "5000:8000"
     environment:
-      - APP_ENV=staging
+      APP_ENV: staging
+      PORT: "8000"
+      LOG_LEVEL: INFO
     container_name: flask-staging
     restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=2)",
+        ]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
 
   production:
     build:
       context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-2.0.0}
+        GIT_SHA: ${GIT_SHA:-local}
+        BUILD_TIME: ${BUILD_TIME:-local}
+    image: pipeline-status-board:production
     ports:
-      - "8000:5000"
+      - "8000:8000"
     environment:
-      - APP_ENV=production
+      APP_ENV: production
+      PORT: "8000"
+      LOG_LEVEL: INFO
     container_name: flask-production
     restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=2)",
+        ]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  prometheus:
+    profiles: ["monitoring"]
+    image: prom/prometheus:v3.2.1
+    container_name: flask-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    restart: unless-stopped
+    depends_on:
+      staging:
+        condition: service_healthy
+      production:
+        condition: service_healthy

@@ -1,0 +1,21 @@
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      python-runtime:
+        patterns: ["Flask", "Werkzeug", "gunicorn"]
+      python-dev:
+        patterns: ["pytest*", "ruff", "mypy", "requests", "types-requests"]
+
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
