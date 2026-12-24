@@ -7,6 +7,7 @@ __pycache__/
 env/
 venv/
 ENV/
+.venv/
 build/
 develop-eggs/
 dist/
@@ -26,8 +27,12 @@ wheels/
 # Testing
 .pytest_cache/
 .coverage
+.coverage.*
 htmlcov/
 .tox/
+coverage.xml
+.mypy_cache/
+.ruff_cache/
 
 # IDEs
 .vscode/
@@ -40,12 +45,14 @@ htmlcov/
 .DS_Store
 Thumbs.db
 
-# Docker
-.dockerignore
-
 # Environment variables
 .env
 .env.local
 
 # Logs
 *.log
+
+# Runtime data
+instance/*.db
+instance/*.db-*
+!instance/.gitkeep

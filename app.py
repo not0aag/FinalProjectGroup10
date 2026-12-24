@@ -1,16 +1,13 @@
-from flask import Flask, jsonify
-import os
+"""Compatibility entrypoint used by the original unit tests and local runs."""
 
-app = Flask(__name__)
+from __future__ import annotations
 
-@app.route('/')
-def home():
-    return "Hello from CI/CD Project"
+from pipeline_board import create_app
+from pipeline_board.config import Settings
 
-@app.route('/health')
-def health():
-    env = os.environ.get('APP_ENV', 'development')
-    return jsonify({'status': 'healthy', 'env': env})
+app = create_app()
 
-if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000)
+
+if __name__ == "__main__":
+    settings = Settings.from_env()
+    app.run(host="0.0.0.0", port=settings.port)
